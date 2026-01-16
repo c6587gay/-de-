@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>极简跳跃小游戏</title>
+    <style>
+        body { margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f0f0f0; font-family: sans-serif; overflow: hidden; }
+        canvas { background-color: #fff; box-shadow: 0 0 20px rgba(0,0,0,0.1); border-radius: 8px; cursor: pointer; }
+        .info { position: absolute; top: 20px; text-align: center; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div class="info">
+        <h1>点击屏幕或空格跳跃</h1>
+        <p id="scoreDisplay">分数: 0</p>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+
+    // 初始化画布大小
+    canvas.width = 800;
+    canvas.height = 400;
+
+    // 游戏变量
+    let score = 0;
+    let gameActive = true;
+
+    // 玩家属性
+    const player = {
+        x: 50,
+        y: 350,
+        size: 30,
+        color: '#3498db',
+        dy: 0,
+        jumpForce: 12,
+        gravity: 0.6,
+        grounded: false
+    };
+
+    // 障碍物数组
+    const obstacles = [];
+    let frameCount = 0;
+
+    // 监听输入
+    function jump() {
+        if (player.grounded && gameActive) {
+            player.dy = -player.jumpForce;
+            player.grounded = false;
+        } else if (!gameActive) {
+            resetGame();
+        }
+    }
+
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space') jump(); });
+    canvas.addEventListener('mousedown', jump);
+
+    function resetGame() {
+        score = 0;
+        obstacles.length = 0;
+        gameActive = true;
+        player.y = 350;
+        player.dy = 0;
+        loop();
+    }
+
+    function loop() {
+        if (!gameActive) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. 处理玩家重力
+        player.dy += player.gravity;
+        player.y += player.dy;
+
+        // 落地检测
+        if (player.y + player.size > canvas.height) {
+            player.y = canvas.height - player.size;
+            player.dy = 0;
+            player.grounded = true;
+        }
+
+        // 2. 绘制玩家
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.size, player.size);
+
+        // 3. 生成障碍物 (每 90 帧生成一个)
+        if (frameCount % 90 === 0) {
+            obstacles.push({
+                x: canvas.width,
+                width: 20 + Math.random() * 30,
+                height: 30 + Math.random() * 50,
+                color: '#e74c3c'
+            });
+        }
+
+        // 4. 更新并绘制障碍物
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let obs = obstacles[i];
+            obs.x -= 6; // 移动速度
+
+            ctx.fillStyle = obs.color;
+            ctx.fillRect(obs.x, canvas.height - obs.height, obs.width, obs.height);
+
+            // 碰撞检测
+            if (
+                player.x < obs.x + obs.width &&
+                player.x + player.size > obs.x &&
+                player.y + player.size > canvas.height - obs.height
+            ) {
+                gameOver();
+            }
+
+            // 移除出屏障碍并加分
+            if (obs.x + obs.width < 0) {
+                obstacles.splice(i, 1);
+                score++;
+                scoreDisplay.innerText = `分数: ${score}`;
+            }
+        }
+
+        frameCount++;
+        requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+        gameActive = false;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'white';
+        ctx.font = '40px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('游戏结束! 点击重新开始', canvas.width/2, canvas.height/2);
+    }
+
+    loop();
+</script>
+</body>
+</html>
